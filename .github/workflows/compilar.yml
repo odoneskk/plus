@@ -1,0 +1,51 @@
+name: Compilar
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Localizar o projeto
+        id: proj
+        run: |
+          if [ -f arachnid-plus.zip ]; then
+            rm -rf _proj && mkdir _proj
+            unzip -q arachnid-plus.zip -d _proj
+            DIR=$(dirname "$(find _proj -name build.gradle | head -n1)")
+          else
+            DIR=.
+          fi
+          echo "Projeto em: $DIR"
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Compilar
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew build --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Guardar o jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: arachnidplus-jar
+          path: ${{ steps.proj.outputs.dir }}/build/libs/*.jar
+
+      - name: Guardar o log (em caso de erro)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ${{ steps.proj.outputs.dir }}/build.log
